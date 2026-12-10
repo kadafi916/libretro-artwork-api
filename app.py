@@ -199,29 +199,43 @@ def normalize_title(name: str) -> str:
     return name
 
 
+# Multi-letter roman numerals, mapped to digits so "II" and "2" compare equal.
+# Single letters ("i", "v", "x") are already differentiators as themselves.
+_ROMAN_NUMERALS = {
+    "ii": "2", "iii": "3", "iv": "4", "vi": "6", "vii": "7", "viii": "8",
+    "ix": "9", "xi": "11", "xii": "12", "xiii": "13", "xiv": "14",
+    "xv": "15", "xvi": "16",
+}
+
+
 def _differentiator_tokens(norm_title: str) -> set:
-    """The short (single-character or purely-numeric) words in a normalized
-    title - the tokens that usually distinguish entries in a series
-    ("x" in "metal slug x", "3" in "bonk 3"). Deliberately narrow: only
-    single characters and pure digits, not e.g. roman numerals (too easy to
-    false-positive on ordinary short words - "mix", "ix" - to parse safely
-    without real roman-numeral-aware tokenizing, which this doesn't attempt).
+    """The words in a normalized title that usually distinguish entries in a
+    series: single letters ("x" in "metal slug x"), numbers ("3" in
+    "bonk 3") and roman numerals ("iv" in "adventure island iv", returned
+    as "4"). Only whole words count, so "mix" is not read as containing
+    "ix"; punctuation stuck to a word ("ii:", "iii!") is ignored.
 
     Used to keep whole-string fuzzy matching (SequenceMatcher, via
     get_close_matches - good at absorbing spacing/typo variance, e.g. the
     documented "Super Dodgeball" -> "Super Dodge Ball" case) from also
     accepting a *different* entry in the same series just because most of
-    the title matches. Verified real failure this was built for: a query
-    for "Metal Slug X" fuzzy-matched an entry with no "x" anywhere in it at
-    all - character-level similarity alone can't tell "same title, minor
-    variance" apart from "different entry, mostly-shared name".
+    the title matches. Verified real failures this covers: "Metal Slug X"
+    fuzzy-matching an entry with no "x" anywhere in it, and "Adventure
+    Island IV" matching "Adventure Island II" - character-level similarity
+    alone can't tell "same title, minor variance" apart from "different
+    entry, mostly-shared name".
 
-    Only single letters and pure digits count - "-" would otherwise also
-    qualify (len 1) despite being a plain separator, not a differentiator,
-    which would wrongly treat "Metal Slug - Super Vehicle-001" as *having*
-    a differentiator ("-") and break the prefix-match tier below for the
-    plain "Metal Slug" query."""
-    return {w for w in norm_title.split() if w.isdigit() or (len(w) == 1 and w.isalpha())}
+    A bare "-" is a separator, not a differentiator - counting it would
+    treat "Metal Slug - Super Vehicle-001" as *having* one and break the
+    prefix-match tier below for the plain "Metal Slug" query."""
+    tokens = set()
+    for word in norm_title.split():
+        word = word.strip(".,:;!?'")
+        if word in _ROMAN_NUMERALS:
+            tokens.add(_ROMAN_NUMERALS[word])
+        elif word.isdigit() or (len(word) == 1 and word.isalpha()):
+            tokens.add(word)
+    return tokens
 
 
 def _prefix_match(norm: str, titles):

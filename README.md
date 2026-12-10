@@ -132,7 +132,8 @@ tiers are tried in order:
    (the documented "Super Dodgeball" -> "Super Dodge Ball" case).
 
 Tiers 2 and 3 both apply the same guard: a candidate is only accepted if
-its short "differentiator" tokens (single characters or pure digits, e.g.
+its short "differentiator" tokens (single characters, numbers and roman
+numerals, with "II" and "2" treated as the same, e.g.
 the "x" in "metal slug x", the "3" in "bonk 3") don't conflict with the
 query's - and when the query has none, the candidate can't have one
 either (so plain "Metal Slug" correctly gets the base game's file via
